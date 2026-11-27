@@ -1,0 +1,52 @@
+@media (max-width: 860px) {
+  .burger {
+    display: block;
+  }
+  #menu {
+    position: fixed;
+    inset: 0;
+    background: var(--cream);
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 1.5rem;
+    clip-path: circle(0 at 95% 5%);
+    transition: clip-path 0.7s;
+    z-index: 55;
+    visibility: hidden;
+  }
+  #menu.open {
+    clip-path: circle(150% at 95% 5%);
+    visibility: visible;
+  }
+  #menu a {
+    font: 500 2.4rem var(--serif);
+  }
+  .two {
+    grid-template-columns: 1fr;
+  }
+  .rev > :first-child {
+    order: 0;
+  }
+  .steps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hgal .track {
+    overflow-x: auto;
+    width: 100%;
+    scroll-snap-type: x mandatory;
+  }
+  .card {
+    flex: none;
+    scroll-snap-align: center;
+  }
+  .btn.ghost {
+    margin: 0.8rem 0 0;
+  }
+  .plate {
+    aspect-ratio: 1;
+  }
+}

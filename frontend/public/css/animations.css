@@ -1,0 +1,50 @@
+.js .reveal {
+  opacity: 0;
+  transform: translateY(40px);
+}
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    #fff5 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.7s;
+}
+.btn:hover::after {
+  transform: translateX(120%);
+}
+@keyframes flick {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.6;
+  }
+  94% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.7;
+  }
+}
+.neonsec:not(.off) .big {
+  animation: flick 5s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  .js .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
