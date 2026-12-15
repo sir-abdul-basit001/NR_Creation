@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser"
 import rateLimit from "express-rate-limit"
 
 import { env } from "./config/env.js"
+import { connectDatabase } from "./config/database.js"
 import apiRoutes from "./routes/index.js"
 import { notFound } from "./middleware/notFound.js"
 import { errorHandler } from "./middleware/errorHandler.js"
@@ -62,6 +63,15 @@ app.use(
     legacyHeaders: false,
   }),
 )
+
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDatabase()
+    next()
+  } catch (error) {
+    next(error)
+  }
+})
 
 app.use("/api", apiRoutes)
 

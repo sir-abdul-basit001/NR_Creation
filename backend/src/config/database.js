@@ -1,34 +1,55 @@
 import mongoose from "mongoose"
 import { env } from "./env.js"
 
+let connectionPromise = null
+
 export async function connectDatabase() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection
+  }
+
+  if (connectionPromise) {
+    return connectionPromise
+  }
+
   const uri = env.MONGO_URI.trim()
 
   if (!uri.startsWith("mongodb://") && !uri.startsWith("mongodb+srv://")) {
-    throw new Error("Invalid MONGO_URI. Check your backend .env file.")
+    throw new Error("Invalid MONGO_URI.")
   }
 
   mongoose.set("strictQuery", true)
 
-  await mongoose.connect(uri, {
+  connectionPromise = mongoose.connect(uri, {
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
     maxPoolSize: 10,
-    minPoolSize: 2,
+    minPoolSize: 0,
   })
 
-  console.log("MongoDB connected:", mongoose.connection.name)
+  try {
+    await connectionPromise
 
-  mongoose.connection.on("error", (error) => {
-    console.error("MongoDB connection error:", error.message)
-  })
+    console.log("MongoDB connected:", mongoose.connection.name)
 
-  mongoose.connection.on("disconnected", () => {
-    console.error("MongoDB disconnected")
-  })
+    mongoose.connection.on("error", (error) => {
+      console.error("MongoDB connection error:", error.message)
+    })
+
+    mongoose.connection.on("disconnected", () => {
+      console.error("MongoDB disconnected")
+    })
+
+    return mongoose.connection
+  } catch (error) {
+    connectionPromise = null
+    throw error
+  }
 }
 
 export async function disconnectDatabase() {
+  connectionPromise = null
+
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect()
     console.log("MongoDB disconnected gracefully")
