@@ -1,9 +1,7 @@
 import mongoose from "mongoose"
-
 import Media from "../models/Media.js"
 import Product from "../models/Product.js"
 import Post from "../models/Post.js"
-
 import {
   uploadImage,
   deleteCloudinaryImage,
@@ -32,13 +30,10 @@ export async function getMedia(req, res) {
 
   if (search) {
     const regex = new RegExp(escapeRegex(search), "i")
-
     filter.$or = [{ filename: regex }, { alt: regex }, { folder: regex }]
   }
 
-  if (folder) {
-    filter.folder = folder
-  }
+  if (folder) filter.folder = folder
 
   const [items, total, folders] = await Promise.all([
     Media.find(filter)
@@ -46,11 +41,14 @@ export async function getMedia(req, res) {
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-
     Media.countDocuments(filter),
-
     Media.distinct("folder"),
   ])
+
+  console.log("MEDIA FETCHED:", {
+    count: items.length,
+    total,
+  })
 
   res.json({
     items,
@@ -81,6 +79,10 @@ export async function uploadMedia(req, res) {
     for (const file of files) {
       const result = await uploadImage(file.buffer, folder)
 
+      if (!result?.secure_url || !result?.public_id) {
+        throw new Error("Cloudinary did not return a valid image URL.")
+      }
+
       uploadedPublicIds.push(result.public_id)
 
       const media = await Media.create({
@@ -95,6 +97,7 @@ export async function uploadMedia(req, res) {
         folder,
       })
 
+      console.log("MEDIA SAVED:", media.url)
       uploadedItems.push(media)
     }
 
@@ -103,7 +106,6 @@ export async function uploadMedia(req, res) {
       items: uploadedItems,
     })
   } catch (error) {
-    // Remove Cloudinary files if saving metadata fails.
     await Promise.allSettled(uploadedPublicIds.map(deleteCloudinaryImage))
 
     await Media.deleteMany({
@@ -171,14 +173,10 @@ export async function deleteMedia(req, res) {
     Product.exists({
       $or: [{ "images.publicId": publicId }, { image: url }],
     }),
-
     Post.exists({
       "coverImage.publicId": publicId,
     }),
   ]
-
-  // Add your Collection and Gallery models to this list
-  // when their schemas and image fields are in place.
 
   const [productUsage, postUsage] = await Promise.all(checks)
 
@@ -188,13 +186,7 @@ export async function deleteMedia(req, res) {
     })
   }
 
-  // Delete the Cloudinary file before deleting its database record.
-  const result = await deleteCloudinaryImage(publicId)
-
-  if (result?.result === "not found") {
-    // The Cloudinary file is already absent, so the metadata can be removed.
-  }
-
+  await deleteCloudinaryImage(publicId)
   await media.deleteOne()
 
   res.json({

@@ -2,9 +2,15 @@ import mongoose from "mongoose"
 import { env } from "./env.js"
 
 export async function connectDatabase() {
+  const uri = env.MONGO_URI.trim()
+
+  if (!uri.startsWith("mongodb://") && !uri.startsWith("mongodb+srv://")) {
+    throw new Error("Invalid MONGO_URI. Check your backend .env file.")
+  }
+
   mongoose.set("strictQuery", true)
 
-  await mongoose.connect(env.MONGO_URI, {
+  await mongoose.connect(uri, {
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
     maxPoolSize: 10,

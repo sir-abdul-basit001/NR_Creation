@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import ImageUploader from "../../admin/components/ImageUploader.jsx"
 import "./../styles/admin.css"
 
-// Small fetch wrapper. Adds the auth token and handles JSON or FormData bodies.
 const api = async (path, options = {}, token) => {
   const isFormData = options.body instanceof FormData
 
@@ -10,7 +10,6 @@ const api = async (path, options = {}, token) => {
     ...options.headers,
   }
 
-  // FormData sets its own content type (with the boundary), so we skip it there
   if (!isFormData && options.body !== undefined) {
     headers["Content-Type"] = "application/json"
   }
@@ -26,12 +25,10 @@ const api = async (path, options = {}, token) => {
           : JSON.stringify(options.body),
   })
 
-  // Some error responses have no JSON body, so don't let parsing crash us
   const data = await response.json().catch(() => ({}))
 
   if (!response.ok) {
     const error = new Error(data.error || data.message || "Request failed")
-
     error.status = response.status
     throw error
   }
@@ -39,14 +36,12 @@ const api = async (path, options = {}, token) => {
   return data
 }
 
-// The backend wraps lists differently on different routes, so check the usual shapes
 const getList = (response, key) => {
   if (Array.isArray(response)) return response
   if (Array.isArray(response?.[key])) return response[key]
   if (Array.isArray(response?.data)) return response.data
   if (Array.isArray(response?.data?.[key])) return response.data[key]
   if (Array.isArray(response?.results)) return response.results
-
   return []
 }
 
@@ -60,15 +55,12 @@ const formatDate = (value) => {
   })
 }
 
-// "My First Post!" -> "my-first-post"
 const slugify = (value) =>
   value
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-
-// ---------- Login screen ----------
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("")
@@ -133,7 +125,6 @@ function Login({ onLogin }) {
               required
             />
 
-            {/* type="button" so it doesn't submit the form */}
             <button
               type="button"
               className="password-toggle"
@@ -158,11 +149,32 @@ function Login({ onLogin }) {
   )
 }
 
-// ---------- Admin dashboard ----------
+const emptyProductForm = (order = 0) => ({
+  name: "",
+  tagline: "",
+  description: "",
+  category: "",
+  price: "",
+  compareAtPrice: "",
+  order: String(order),
+  active: true,
+  featured: false,
+  status: "draft",
+})
+
+const emptyPostForm = () => ({
+  title: "",
+  slug: "",
+  excerpt: "",
+  content: "",
+  type: "blog",
+  status: "draft",
+  seoTitle: "",
+  seoDescription: "",
+})
 
 export default function AdminPage() {
   const [token, setToken] = useState(() => localStorage.getItem("nr_t") || "")
-
   const [tab, setTab] = useState("dashboard")
 
   const [products, setProducts] = useState([])
@@ -174,39 +186,14 @@ export default function AdminPage() {
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
 
-  // null = editor closed, "new" = creating, otherwise the id being edited
   const [productEditor, setProductEditor] = useState(null)
   const [postEditor, setPostEditor] = useState(null)
 
-  const [productForm, setProductForm] = useState({
-    name: "",
-    tagline: "",
-    description: "",
-    category: "",
-    price: "",
-    compareAtPrice: "",
-    order: "0",
-    active: true,
-    featured: false,
-    status: "draft",
-  })
-
+  const [productForm, setProductForm] = useState(emptyProductForm())
   const [productFiles, setProductFiles] = useState([])
 
-  const [postForm, setPostForm] = useState({
-    title: "",
-    slug: "",
-    excerpt: "",
-    content: "",
-    type: "blog",
-    status: "draft",
-    seoTitle: "",
-    seoDescription: "",
-  })
-
+  const [postForm, setPostForm] = useState(emptyPostForm())
   const [postFile, setPostFile] = useState(null)
-
-  // ---------- Auth ----------
 
   const logout = useCallback(() => {
     localStorage.removeItem("nr_t")
@@ -217,9 +204,9 @@ export default function AdminPage() {
     setMedia([])
     setPosts([])
     setError("")
+    setNotice("")
   }, [])
 
-  // Every request goes through here so an expired token logs us out automatically
   const call = useCallback(
     async (path, options = {}) => {
       try {
@@ -240,64 +227,72 @@ export default function AdminPage() {
     setToken(value)
   }
 
-  // ---------- Loading data ----------
-
   const load = useCallback(async () => {
     if (!token) return
 
     setLoading(true)
     setError("")
 
-    // allSettled so one broken endpoint doesn't stop the rest from loading
-    const results = await Promise.allSettled([
-      call("/admin/products"),
-      call("/admin/inquiries"),
-      call("/media"),
-      call("/posts/admin"),
-    ])
+    try {
+      const results = await Promise.allSettled([
+        call("/admin/products"),
+        call("/admin/inquiries"),
+        call("/media"),
+        call("/posts/admin"),
+      ])
 
-    const messages = []
+      const messages = []
 
-    if (results[0].status === "fulfilled") {
-      setProducts(getList(results[0].value, "products"))
-    } else {
-      messages.push(
-        `Products: ${results[0].reason?.message || "Could not load"}`,
-      )
+      if (results[0].status === "fulfilled") {
+        setProducts(getList(results[0].value, "products"))
+      } else {
+        messages.push(
+          `Products: ${results[0].reason?.message || "Could not load"}`,
+        )
+      }
+
+      if (results[1].status === "fulfilled") {
+        setInquiries(getList(results[1].value, "inquiries"))
+      } else {
+        messages.push(
+          `Inquiries: ${results[1].reason?.message || "Could not load"}`,
+        )
+      }
+
+      if (results[2].status === "fulfilled") {
+        const mediaItems = getList(results[2].value, "items")
+        setMedia(mediaItems)
+        console.log("MEDIA LOADED:", mediaItems)
+      } else {
+        messages.push(
+          `Media: ${results[2].reason?.message || "Could not load"}`,
+        )
+      }
+
+      if (results[3].status === "fulfilled") {
+        setPosts(getList(results[3].value, "posts"))
+      } else {
+        messages.push(
+          `Posts: ${results[3].reason?.message || "Could not load"}`,
+        )
+      }
+
+      if (messages.length) {
+        setError(messages.join(" | "))
+      }
+    } catch (err) {
+      setError(err.message || "Could not load dashboard data.")
+    } finally {
+      setLoading(false)
     }
-
-    if (results[1].status === "fulfilled") {
-      setInquiries(getList(results[1].value, "inquiries"))
-    } else {
-      messages.push(
-        `Inquiries: ${results[1].reason?.message || "Could not load"}`,
-      )
-    }
-
-    if (results[2].status === "fulfilled") {
-      setMedia(getList(results[2].value, "media"))
-    } else {
-      messages.push(`Media: ${results[2].reason?.message || "Could not load"}`)
-    }
-
-    if (results[3].status === "fulfilled") {
-      setPosts(getList(results[3].value, "posts"))
-    } else {
-      messages.push(`Posts: ${results[3].reason?.message || "Could not load"}`)
-    }
-
-    if (messages.length) {
-      setError(messages.join(" | "))
-    }
-
-    setLoading(false)
   }, [token, call])
 
   useEffect(() => {
-    if (token) load()
+    if (token) {
+      load()
+    }
   }, [token, load])
 
-  // Runs a request, shows a message, then reloads everything. Returns true on success.
   const runAction = async (path, options = {}, successMessage = "") => {
     setError("")
     setNotice("")
@@ -305,7 +300,9 @@ export default function AdminPage() {
     try {
       await call(path, options)
 
-      if (successMessage) setNotice(successMessage)
+      if (successMessage) {
+        setNotice(successMessage)
+      }
 
       await load()
       return true
@@ -315,56 +312,39 @@ export default function AdminPage() {
     }
   }
 
-  // ---------- Dashboard numbers ----------
-
   const newInquiries = inquiries.filter((item) => item.status === "new").length
 
   const publishedProducts = products.filter(
     (item) => item.status === "published" || item.active,
   ).length
 
-  const publishedPosts = posts.filter(
-    (item) => item.status === "published",
-  ).length
-
-  // Collections are just products grouped by their category name
   const categories = useMemo(() => {
     const groups = {}
 
     products.forEach((product) => {
       const category = product.category?.trim() || "Uncategorized"
 
-      if (!groups[category]) groups[category] = []
+      if (!groups[category]) {
+        groups[category] = []
+      }
+
       groups[category].push(product)
     })
 
     return Object.entries(groups)
   }, [products])
 
-  // ---------- Products ----------
-
   const resetProductForm = () => {
     setProductEditor(null)
     setProductFiles([])
-
-    setProductForm({
-      name: "",
-      tagline: "",
-      description: "",
-      category: "",
-      price: "",
-      compareAtPrice: "",
-      order: String(products.length),
-      active: true,
-      featured: false,
-      status: "draft",
-    })
+    setProductForm(emptyProductForm(products.length))
   }
 
   const editProduct = (product = null) => {
     if (!product) {
       resetProductForm()
       setProductEditor("new")
+      setTab("products")
       return
     }
 
@@ -390,7 +370,6 @@ export default function AdminPage() {
   const saveProduct = async (event) => {
     event.preventDefault()
 
-    // FormData because images are uploaded together with the fields
     const body = new FormData()
 
     Object.entries(productForm).forEach(([key, value]) => {
@@ -412,7 +391,9 @@ export default function AdminPage() {
       editing ? "Product updated." : "Product created.",
     )
 
-    if (success) resetProductForm()
+    if (success) {
+      resetProductForm()
+    }
   }
 
   const removeProduct = async (product) => {
@@ -425,10 +406,10 @@ export default function AdminPage() {
     )
   }
 
-  // ---------- Media library ----------
-
   const uploadMedia = async (event) => {
-    const files = Array.from(event.target.files || [])
+    const input = event.target
+    const files = Array.from(input.files || [])
+
     if (!files.length) return
 
     const body = new FormData()
@@ -443,8 +424,9 @@ export default function AdminPage() {
       "Images uploaded successfully.",
     )
 
-    // Clear the input so picking the same file again still fires onChange
-    if (success) event.target.value = ""
+    if (success) {
+      input.value = ""
+    }
   }
 
   const updateMedia = async (item) => {
@@ -476,28 +458,17 @@ export default function AdminPage() {
     )
   }
 
-  // ---------- Blog and promotions ----------
-
   const resetPostForm = () => {
     setPostEditor(null)
     setPostFile(null)
-
-    setPostForm({
-      title: "",
-      slug: "",
-      excerpt: "",
-      content: "",
-      type: "blog",
-      status: "draft",
-      seoTitle: "",
-      seoDescription: "",
-    })
+    setPostForm(emptyPostForm())
   }
 
   const editPost = (post = null) => {
     if (!post) {
       resetPostForm()
       setPostEditor("new")
+      setTab("posts")
       return
     }
 
@@ -514,6 +485,8 @@ export default function AdminPage() {
       seoTitle: post.seoTitle || "",
       seoDescription: post.seoDescription || "",
     })
+
+    setTab("posts")
   }
 
   const savePost = async (event) => {
@@ -525,7 +498,9 @@ export default function AdminPage() {
       body.append(key, String(value))
     })
 
-    if (postFile) body.append("image", postFile)
+    if (postFile) {
+      body.append("image", postFile)
+    }
 
     const editing = postEditor && postEditor !== "new"
 
@@ -538,7 +513,9 @@ export default function AdminPage() {
       editing ? "Post updated." : "Post created.",
     )
 
-    if (success) resetPostForm()
+    if (success) {
+      resetPostForm()
+    }
   }
 
   const removePost = async (post) => {
@@ -551,12 +528,9 @@ export default function AdminPage() {
     )
   }
 
-  // Not signed in? Show the login form instead of the dashboard
   if (!token) {
     return <Login onLogin={handleLogin} />
   }
-
-  // ---------- Sidebar items ----------
 
   const navigation = [
     { id: "dashboard", label: "Dashboard", icon: "⌂" },
@@ -574,7 +548,7 @@ export default function AdminPage() {
     <main className="admin-shell">
       <aside className="admin-sidebar">
         <a href="/" className="admin-brand">
-          <span className="admin-brand-mark">N</span>
+          <span className="admin-brand-mark">NR</span>
           <span>
             <strong>NR CREATION</strong>
             <small>ADMIN STUDIO</small>
@@ -635,7 +609,6 @@ export default function AdminPage() {
 
         {loading && <div className="admin-loading">Updating dashboard...</div>}
 
-        {/* Dashboard tab */}
         {tab === "dashboard" && (
           <section className="admin-page">
             <div className="admin-welcome">
@@ -747,7 +720,6 @@ export default function AdminPage() {
           </section>
         )}
 
-        {/* Products tab */}
         {tab === "products" && (
           <section className="admin-page">
             <div className="admin-page-heading">
@@ -890,22 +862,21 @@ export default function AdminPage() {
                   />
                 </label>
 
-                <label>
-                  Product images
-                  <input
-                    className="admin-input"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
+                <div className="admin-field">
+                  <span className="admin-field-label">Product images</span>
+
+                  <ImageUploader
+                    key={productEditor}
                     multiple
-                    onChange={(e) =>
-                      setProductFiles(Array.from(e.target.files || []))
-                    }
+                    maxFiles={10}
+                    onFilesChange={setProductFiles}
                   />
+
                   <small className="admin-muted">
                     Select up to 10 images. New images will upload with this
                     product.
                   </small>
-                </label>
+                </div>
 
                 <div className="admin-form-grid">
                   <label>
@@ -1022,7 +993,6 @@ export default function AdminPage() {
           </section>
         )}
 
-        {/* Media tab */}
         {tab === "media" && (
           <section className="admin-page">
             <div className="admin-page-heading">
@@ -1094,7 +1064,6 @@ export default function AdminPage() {
           </section>
         )}
 
-        {/* Blog & promotions tab */}
         {tab === "posts" && (
           <section className="admin-page">
             <div className="admin-page-heading">
@@ -1185,15 +1154,15 @@ export default function AdminPage() {
                   />
                 </label>
 
-                <label>
-                  Cover image
-                  <input
-                    className="admin-input"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    onChange={(e) => setPostFile(e.target.files?.[0] || null)}
+                <div className="admin-field">
+                  <span className="admin-field-label">Cover image</span>
+
+                  <ImageUploader
+                    key={postEditor}
+                    multiple={false}
+                    onFilesChange={(files) => setPostFile(files[0] || null)}
                   />
-                </label>
+                </div>
 
                 <div className="admin-form-grid">
                   <label>
@@ -1283,6 +1252,7 @@ export default function AdminPage() {
                     <small>
                       {post.type || "blog"} · {formatDate(post.createdAt)}
                     </small>
+
                     <h3>{post.title}</h3>
                     <p>{post.excerpt}</p>
 
@@ -1309,7 +1279,6 @@ export default function AdminPage() {
           </section>
         )}
 
-        {/* Collections tab */}
         {tab === "collections" && (
           <section className="admin-page">
             <div className="admin-page-heading">
@@ -1347,7 +1316,6 @@ export default function AdminPage() {
           </section>
         )}
 
-        {/* Inquiries tab */}
         {tab === "inquiries" && (
           <section className="admin-page">
             <div className="admin-page-heading">

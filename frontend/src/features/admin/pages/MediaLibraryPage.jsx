@@ -12,6 +12,7 @@ export default function MediaLibraryPage() {
   const [folders, setFolders] = useState([])
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
@@ -25,17 +26,24 @@ export default function MediaLibraryPage() {
       const params = new URLSearchParams({
         page: String(page),
         limit: "20",
-        search,
+        search: search.trim(),
         folder,
       })
 
-      const data = await adminApi(`/media?${params}`)
+      const data = await adminApi(`/media?${params.toString()}`)
 
-      setItems(data.items || [])
-      setFolders(data.folders || [])
-      setPages(data.pagination?.pages || 1)
+      console.log("MEDIA API RESPONSE:", data)
+
+      const mediaItems = Array.isArray(data.items) ? data.items : []
+
+      setItems(mediaItems)
+      setFolders(Array.isArray(data.folders) ? data.folders : [])
+      setPages(Math.max(1, data.pagination?.pages || 1))
+      setTotal(data.pagination?.total || mediaItems.length)
     } catch (err) {
-      setError(err.message)
+      console.error("MEDIA LOAD ERROR:", err)
+      setItems([])
+      setError(err.message || "Unable to load media.")
     } finally {
       setLoading(false)
     }
@@ -57,21 +65,31 @@ export default function MediaLibraryPage() {
 
     try {
       const body = new FormData()
+
       body.append("folder", folder || "nr-creation")
 
-      files.forEach((file) => body.append("images", file))
+      files.forEach((file) => {
+        body.append("images", file)
+      })
 
-      await adminApi("/media", {
+      const result = await adminApi("/media", {
         method: "POST",
         body,
       })
 
+      console.log("MEDIA UPLOAD RESPONSE:", result)
+
       setFiles([])
-      setMessage("Images uploaded successfully.")
-      setPage(1)
-      await loadMedia()
+      setMessage(result.message || "Images uploaded successfully.")
+
+      if (page !== 1) {
+        setPage(1)
+      } else {
+        await loadMedia()
+      }
     } catch (err) {
-      setError(err.message)
+      console.error("MEDIA UPLOAD ERROR:", err)
+      setError(err.message || "Image upload failed.")
     } finally {
       setUploading(false)
     }
@@ -85,6 +103,7 @@ export default function MediaLibraryPage() {
     if (alt === null) return
 
     const nextFolder = window.prompt("Folder:", item.folder || "nr-creation")
+
     if (nextFolder === null) return
 
     try {
@@ -114,7 +133,7 @@ export default function MediaLibraryPage() {
         method: "DELETE",
       })
 
-      setMessage("Image deleted.")
+      setMessage("Image deleted successfully.")
       await loadMedia()
     } catch (err) {
       setError(err.message)
@@ -132,6 +151,7 @@ export default function MediaLibraryPage() {
       </div>
 
       {error && <div className="admin-alert admin-alert-error">{error}</div>}
+
       {message && <div className="admin-alert">{message}</div>}
 
       <div className="admin-panel">
@@ -154,8 +174,8 @@ export default function MediaLibraryPage() {
           className="admin-input"
           placeholder="Search images..."
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
+          onChange={(event) => {
+            setSearch(event.target.value)
             setPage(1)
           }}
         />
@@ -163,12 +183,13 @@ export default function MediaLibraryPage() {
         <select
           className="admin-input"
           value={folder}
-          onChange={(e) => {
-            setFolder(e.target.value)
+          onChange={(event) => {
+            setFolder(event.target.value)
             setPage(1)
           }}
         >
           <option value="">All folders</option>
+
           {folders.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -177,24 +198,32 @@ export default function MediaLibraryPage() {
         </select>
       </div>
 
+      <div className="admin-media-summary">
+        {total} images in your media library
+      </div>
+
       {loading ? (
         <p>Loading media...</p>
       ) : (
         <>
-          <div className="admin-media-grid">
-            {items.map((item) => (
-              <MediaCard
-                key={item._id}
-                item={item}
-                onEdit={editMedia}
-                onDelete={deleteMedia}
-              />
-            ))}
-          </div>
+          {items.length > 0 && (
+            <div className="admin-media-grid">
+              {items.map((item) => (
+                <MediaCard
+                  key={item._id}
+                  item={item}
+                  onEdit={editMedia}
+                  onDelete={deleteMedia}
+                />
+              ))}
+            </div>
+          )}
 
           {!items.length && (
             <div className="admin-empty">
-              No images found. Upload your first image.
+              {search || folder
+                ? "No images match your search."
+                : "Your media library is empty. Upload your first image."}
             </div>
           )}
 

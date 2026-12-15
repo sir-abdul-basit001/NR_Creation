@@ -1,11 +1,9 @@
-/* NR CREATION | Premium Featured Collections */
-
 #collections .track .card {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: 320px;
-  padding: 32px;
+  min-height: 420px;
+  padding: 0;
   background: linear-gradient(145deg, #382326 0%, #251719 55%, #171012 100%);
   color: #f5e5d2;
   border: 1px solid rgba(237, 198, 157, 0.22);
@@ -23,13 +21,46 @@
   box-shadow: 0 22px 45px rgba(0, 0, 0, 0.35);
 }
 
+#collections .track .card .live-product-image {
+  display: block;
+  width: 100%;
+  height: 230px;
+  min-height: 230px;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.6s ease;
+}
+
+#collections .track .card:hover .live-product-image {
+  transform: scale(1.06);
+}
+
+#collections .track .card .live-image-placeholder {
+  width: 100%;
+  height: 230px;
+  min-height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #382326, #171012);
+  color: #d5a35b;
+  font-size: 14px;
+  letter-spacing: 4px;
+}
+
+#collections .track .card .live-product-content {
+  position: relative;
+  z-index: 2;
+  padding: 24px 32px 35px;
+}
+
 #collections .track .card i {
   display: inline-block;
   color: #d9a46f;
   font-size: 13px;
   font-style: normal;
   letter-spacing: 3px;
-  margin-bottom: 45px;
+  margin-bottom: 18px;
 }
 
 #collections .track .card h3 {
@@ -39,6 +70,7 @@
   font-size: clamp(22px, 2vw, 30px);
   font-weight: 600;
   line-height: 1.25;
+  margin-bottom: 12px;
 }
 
 #collections .track .card p {
@@ -49,10 +81,17 @@
   line-height: 1.8;
 }
 
+#collections .track .card .live-product-price {
+  color: #edc69d;
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 12px;
+}
+
 #collections .track .card::before {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   width: 190px;
   height: 190px;
   top: -85px;
@@ -64,6 +103,7 @@
     transparent 70%
   );
   transition: transform 0.5s ease;
+  pointer-events: none;
 }
 
 #collections .track .card:hover::before {
@@ -73,7 +113,8 @@
 #collections .track .card::after {
   content: "";
   position: absolute;
-  bottom: 22px;
+  z-index: 3;
+  bottom: 18px;
   left: 32px;
   width: 45px;
   height: 2px;
@@ -85,10 +126,107 @@
   width: 85px;
 }
 
+/* Workshop Image */
+
+#about .workshop-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 350px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: inherit;
+}
+
+/* Latest Product Images */
+
+.live-product-media {
+  width: 100%;
+  height: 260px;
+  overflow: hidden;
+  background: #251719;
+}
+
+.live-product-media img,
+.live-product-card > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.5s ease;
+}
+
+.live-product-card:hover img {
+  transform: scale(1.04);
+}
+
+/* Blog Images */
+
+.live-post-card {
+  overflow: hidden;
+}
+
+.live-post-card > img {
+  display: block;
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Image Fallback */
+
+.live-image-placeholder {
+  width: 100%;
+  min-height: 250px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #382326, #171012);
+  color: #d5a35b;
+  font-size: 14px;
+  letter-spacing: 4px;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  #collections .track .card {
+    min-height: 380px;
+  }
+
+  #collections .track .card .live-product-image {
+    height: 200px;
+    min-height: 200px;
+  }
+
+  #collections .track .card .live-product-content {
+    padding: 20px 22px 32px;
+  }
+
+  #collections .track .card::after {
+    left: 22px;
+  }
+
+  #about .workshop-image {
+    min-height: 280px;
+  }
+
+  .live-product-media {
+    height: 220px;
+  }
+
+  .live-post-card > img {
+    height: 210px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #collections .track .card,
   #collections .track .card::before,
-  #collections .track .card::after {
+  #collections .track .card::after,
+  #collections .track .card img {
     transition: none;
   }
 }

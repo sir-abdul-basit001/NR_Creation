@@ -3,6 +3,8 @@ import { useEffect, useState } from "react"
 import Navbar from "../components/layout/Navbar"
 import Footer from "../components/layout/Footer"
 import Toast from "../components/layout/Toast"
+import workshopImage from "../assets/03.png"
+import "../styles/index.css"
 
 const FALLBACK = [
   {
@@ -23,10 +25,6 @@ const FALLBACK = [
   },
 ]
 
-const INSTAGRAM_URL = "https://www.instagram.com/nrcreation2922/"
-const FACEBOOK_URL = "https://www.facebook.com/Narmeencraft"
-const PORTFOLIO_URL = "https://portfolio-five-drab-14.vercel.app/"
-
 const getList = (data, key) => {
   if (Array.isArray(data)) return data
   if (Array.isArray(data?.[key])) return data[key]
@@ -36,19 +34,37 @@ const getList = (data, key) => {
 }
 
 const getProductImage = (product) => {
-  return product.images?.[0]?.url || product.image || product.images?.[0] || ""
+  const image = product?.images?.[0]
+
+  if (typeof image === "string") return image
+  return image?.url || product?.image?.url || product?.image || ""
 }
 
 const getPostImage = (post) => {
-  return post.coverImage?.url || post.image?.url || post.image || ""
+  return (
+    post?.coverImage?.url ||
+    post?.coverImage ||
+    post?.image?.url ||
+    post?.image ||
+    ""
+  )
 }
+
+const ImageFallback = ({ children = "NR CREATION" }) => (
+  <div className="live-image-placeholder">{children}</div>
+)
 
 const loadScript = (src) =>
   new Promise((resolve) => {
     const existing = document.querySelector(`script[data-nr-script="${src}"]`)
 
     if (existing) {
-      resolve()
+      if (existing.dataset.loaded === "true") {
+        resolve()
+      } else {
+        existing.addEventListener("load", resolve, { once: true })
+        existing.addEventListener("error", resolve, { once: true })
+      }
       return
     }
 
@@ -56,46 +72,86 @@ const loadScript = (src) =>
 
     script.src = src
     script.dataset.nrScript = src
-    script.onload = resolve
+    script.onload = () => {
+      script.dataset.loaded = "true"
+      resolve()
+    }
     script.onerror = resolve
 
     document.body.appendChild(script)
   })
+
+function SafeImage({ src, alt, className, loading = "lazy" }) {
+  const [failed, setFailed] = useState(!src)
+
+  useEffect(() => {
+    setFailed(!src)
+  }, [src])
+
+  if (!src || failed) {
+    return <ImageFallback />
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt || "NR Creation"}
+      className={className}
+      loading={loading}
+      onError={() => setFailed(true)}
+    />
+  )
+}
 
 export default function Home() {
   const [products, setProducts] = useState(null)
   const [posts, setPosts] = useState([])
   const [postsLoading, setPostsLoading] = useState(true)
 
-  // Fetch published products and blog posts from the backend.
   useEffect(() => {
     let active = true
 
     const loadContent = async () => {
-      const [productResult, postResult] = await Promise.allSettled([
-        fetch("/api/products"),
-        fetch("/api/posts"),
-      ])
+      try {
+        const [productResult, postResult] = await Promise.allSettled([
+          fetch("/api/products"),
+          fetch("/api/posts"),
+        ])
 
-      if (!active) return
+        if (!active) return
 
-      if (productResult.status === "fulfilled" && productResult.value.ok) {
-        const data = await productResult.value.json()
-        const productList = getList(data, "products")
+        if (productResult.status === "fulfilled" && productResult.value.ok) {
+          const data = await productResult.value.json()
 
-        setProducts(productList.length ? productList : FALLBACK)
-      } else {
-        setProducts(FALLBACK)
+          if (!active) return
+
+          const productList = getList(data, "products")
+          setProducts(productList.length ? productList : FALLBACK)
+        } else {
+          setProducts(FALLBACK)
+        }
+
+        if (postResult.status === "fulfilled" && postResult.value.ok) {
+          const data = await postResult.value.json()
+
+          if (!active) return
+
+          setPosts(getList(data, "posts"))
+        } else {
+          setPosts([])
+        }
+      } catch (error) {
+        console.error("Home content loading error:", error)
+
+        if (active) {
+          setProducts(FALLBACK)
+          setPosts([])
+        }
+      } finally {
+        if (active) {
+          setPostsLoading(false)
+        }
       }
-
-      if (postResult.status === "fulfilled" && postResult.value.ok) {
-        const data = await postResult.value.json()
-        setPosts(getList(data, "posts"))
-      } else {
-        setPosts([])
-      }
-
-      setPostsLoading(false)
     }
 
     loadContent()
@@ -105,7 +161,6 @@ export default function Home() {
     }
   }, [])
 
-  // Load the existing website scripts after products are available.
   useEffect(() => {
     if (!products || window.__nrScriptsLoaded) return
 
@@ -113,21 +168,23 @@ export default function Home() {
 
     window.NR_ITEMS = products.map((product) => product.name)
     window.NR_WA = import.meta.env.VITE_WHATSAPP || ""
-    ;(async () => {
-      for (const name of [
-        "main",
-        "three-scene",
-        "animations",
-        "interactions",
-      ]) {
+
+    const scripts = ["main", "three-scene", "animations", "interactions"]
+
+    const initializeScripts = async () => {
+      for (const name of scripts) {
         await loadScript(`/js/${name}.js`)
       }
-    })()
+    }
+
+    initializeScripts()
   }, [products])
 
   if (!products) return null
 
-  const realProducts = products.filter((product) => product._id || product.slug)
+  const realProducts = products.filter(
+    (product) => product?._id || product?.slug,
+  )
 
   return (
     <>
@@ -140,7 +197,6 @@ export default function Home() {
       <Navbar />
 
       <main id="main">
-        {/* Hero section */}
         <section id="hero" className="hero">
           <canvas id="scene" aria-hidden="true" />
 
@@ -169,7 +225,6 @@ export default function Home() {
           <p className="hint">Move your mouse · Scroll to explore</p>
         </section>
 
-        {/* Introduction */}
         <section id="intro" className="sec center">
           <p className="eyebrow">Brand introduction</p>
 
@@ -178,20 +233,18 @@ export default function Home() {
           </h2>
         </section>
 
-        {/* About */}
         <section id="about" className="sec two">
           <div
             className="plate parallax"
             role="img"
             aria-label="NR Creation workshop"
           >
-            <span>
-              Add workshop photo
-              <br />
-              <small>
-                <img src="../assets/01.jpg" alt="" />
-              </small>
-            </span>
+            <img
+              src={workshopImage}
+              alt="NR Creation workshop"
+              className="workshop-image"
+              loading="lazy"
+            />
           </div>
 
           <div>
@@ -207,11 +260,9 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Collections */}
         <section id="collections" className="hgal">
           <div className="hgal-head">
             <p className="eyebrow">Featured collections</p>
-
             <h2>Four ways to say it.</h2>
           </div>
 
@@ -224,16 +275,11 @@ export default function Home() {
                   className="card tilt live-product-card"
                   key={product._id || product.slug || product.name || index}
                 >
-                  {image ? (
-                    <img
-                      className="live-product-image"
-                      src={image}
-                      alt={product.name}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="live-image-placeholder">NR CREATION</div>
-                  )}
+                  <SafeImage
+                    src={image}
+                    alt={product.name}
+                    className="live-product-image"
+                  />
 
                   <div className="live-product-content">
                     <i>{String(index + 1).padStart(2, "0")}</i>
@@ -246,7 +292,7 @@ export default function Home() {
                         "Made with a personal touch."}
                     </p>
 
-                    {product.price !== undefined && product.price !== null && (
+                    {product.price != null && (
                       <p className="live-product-price">
                         PKR {Number(product.price).toLocaleString("en-PK")}
                       </p>
@@ -258,7 +304,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Latest products from Admin */}
         {realProducts.length > 0 && (
           <section className="sec live-products-section">
             <div className="live-section-heading">
@@ -282,13 +327,7 @@ export default function Home() {
                     key={product._id || product.slug}
                   >
                     <div className="live-product-media">
-                      {image ? (
-                        <img src={image} alt={product.name} loading="lazy" />
-                      ) : (
-                        <div className="live-image-placeholder">
-                          NR CREATION
-                        </div>
-                      )}
+                      <SafeImage src={image} alt={product.name} />
                     </div>
 
                     <div className="live-product-content">
@@ -304,12 +343,11 @@ export default function Home() {
                           "Created especially for you."}
                       </p>
 
-                      {product.price !== undefined &&
-                        product.price !== null && (
-                          <strong className="live-product-price">
-                            PKR {Number(product.price).toLocaleString("en-PK")}
-                          </strong>
-                        )}
+                      {product.price != null && (
+                        <strong className="live-product-price">
+                          PKR {Number(product.price).toLocaleString("en-PK")}
+                        </strong>
+                      )}
 
                       <a href="#contact" className="live-order-link">
                         Enquire about this product
@@ -322,7 +360,6 @@ export default function Home() {
           </section>
         )}
 
-        {/* Latest blog posts from Admin */}
         <section id="journal" className="sec live-journal">
           <div className="live-section-heading">
             <div>
@@ -344,15 +381,10 @@ export default function Home() {
                     className="live-post-card"
                     key={post._id || post.slug || post.title}
                   >
-                    {image ? (
-                      <img
-                        src={image}
-                        alt={post.coverImage?.alt || post.title}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="live-image-placeholder">NR CREATION</div>
-                    )}
+                    <SafeImage
+                      src={image}
+                      alt={post.coverImage?.alt || post.title}
+                    />
 
                     <div className="live-post-content">
                       <span className="live-post-type">
@@ -391,7 +423,6 @@ export default function Home() {
           )}
         </section>
 
-        {/* Gift preview */}
         <section id="gifts" className="sec two rev">
           <div>
             <p className="eyebrow">Customised gifts</p>
@@ -440,7 +471,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Neon section */}
         <section id="neon" className="sec neonsec">
           <p className="eyebrow">Neon signs</p>
 
@@ -453,7 +483,6 @@ export default function Home() {
           </button>
         </section>
 
-        {/* Product showcase */}
         <section id="showcase" className="sec">
           <p className="eyebrow">Product showcase</p>
 
@@ -475,7 +504,6 @@ export default function Home() {
           </p>
         </section>
 
-        {/* Process */}
         <section id="process" className="sec">
           <p className="eyebrow">Creative process</p>
 
@@ -504,7 +532,6 @@ export default function Home() {
           </ol>
         </section>
 
-        {/* Contact */}
         <section id="contact" className="sec two">
           <div>
             <p className="eyebrow">Contact</p>

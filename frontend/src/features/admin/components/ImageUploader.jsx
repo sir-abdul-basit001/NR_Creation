@@ -42,7 +42,7 @@ export default function ImageUploader({
           hidden
         />
 
-        <span className="admin-upload-icon">＋</span>
+        <span className="admin-upload-icon">+</span>
         <strong>Choose images</strong>
         <span>JPG, PNG, WEBP or AVIF</span>
       </label>

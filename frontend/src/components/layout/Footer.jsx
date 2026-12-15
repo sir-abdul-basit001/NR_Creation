@@ -33,7 +33,7 @@ export default function Footer() {
       <small>
         © NR Creation · Created By{" "}
         <a
-          href="https://portfolio-five-drab-14.vercel.app/"
+          href="https://sir-abdul-basit-portfolio.vercel.app/"
           target="_blank"
           rel="noopener noreferrer"
         >
