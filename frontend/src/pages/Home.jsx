@@ -4,6 +4,7 @@ import Navbar from "../components/layout/Navbar"
 import Footer from "../components/layout/Footer"
 import Toast from "../components/layout/Toast"
 import workshopImage from "../assets/03.png"
+import api from "../services/api"
 import "../styles/index.css"
 
 const FALLBACK = [
@@ -37,6 +38,7 @@ const getProductImage = (product) => {
   const image = product?.images?.[0]
 
   if (typeof image === "string") return image
+
   return image?.url || product?.image?.url || product?.image || ""
 }
 
@@ -65,6 +67,7 @@ const loadScript = (src) =>
         existing.addEventListener("load", resolve, { once: true })
         existing.addEventListener("error", resolve, { once: true })
       }
+
       return
     }
 
@@ -72,10 +75,12 @@ const loadScript = (src) =>
 
     script.src = src
     script.dataset.nrScript = src
+
     script.onload = () => {
       script.dataset.loaded = "true"
       resolve()
     }
+
     script.onerror = resolve
 
     document.body.appendChild(script)
@@ -114,30 +119,29 @@ export default function Home() {
     const loadContent = async () => {
       try {
         const [productResult, postResult] = await Promise.allSettled([
-          fetch("/api/products"),
-          fetch("/api/posts"),
+          api.get("/products"),
+          api.get("/posts"),
         ])
 
         if (!active) return
 
-        if (productResult.status === "fulfilled" && productResult.value.ok) {
-          const data = await productResult.value.json()
+        if (productResult.status === "fulfilled") {
+          const productList = getList(productResult.value.data, "products")
 
-          if (!active) return
-
-          const productList = getList(data, "products")
           setProducts(productList.length ? productList : FALLBACK)
         } else {
+          console.error("Products loading failed:", productResult.reason)
+
           setProducts(FALLBACK)
         }
 
-        if (postResult.status === "fulfilled" && postResult.value.ok) {
-          const data = await postResult.value.json()
+        if (postResult.status === "fulfilled") {
+          const postList = getList(postResult.value.data, "posts")
 
-          if (!active) return
-
-          setPosts(getList(data, "posts"))
+          setPosts(postList)
         } else {
+          console.error("Posts loading failed:", postResult.reason)
+
           setPosts([])
         }
       } catch (error) {
