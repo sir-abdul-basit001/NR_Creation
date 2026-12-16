@@ -21,14 +21,17 @@ app.disable("x-powered-by")
 
 app.use(helmet())
 
+const allowedOrigins = new Set(env.CLIENT_URL.map((url) => new URL(url).origin))
+
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || env.CLIENT_URL.includes(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true)
       }
 
-      callback(new Error("Origin not allowed by CORS"))
+      console.error("Blocked CORS origin:", origin)
+      return callback(new Error(`Origin not allowed by CORS: ${origin}`))
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
