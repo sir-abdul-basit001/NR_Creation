@@ -3,6 +3,16 @@ import { env } from "./env.js"
 
 let connectionPromise = null
 
+mongoose.set("strictQuery", true)
+
+mongoose.connection.on("error", (error) => {
+  console.error("MongoDB connection error:", error.message)
+})
+
+mongoose.connection.on("disconnected", () => {
+  console.error("MongoDB disconnected")
+})
+
 export async function connectDatabase() {
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection
@@ -18,32 +28,31 @@ export async function connectDatabase() {
     throw new Error("Invalid MONGO_URI.")
   }
 
-  mongoose.set("strictQuery", true)
-
-  connectionPromise = mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 10000,
+  const pendingConnection = mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 8000,
+    connectTimeoutMS: 10000,
     socketTimeoutMS: 45000,
-    maxPoolSize: 10,
+    maxPoolSize: 5,
     minPoolSize: 0,
+    maxIdleTimeMS: 10000,
+    waitQueueTimeoutMS: 10000,
   })
 
+  connectionPromise = pendingConnection
+
   try {
-    await connectionPromise
+    await pendingConnection
 
     console.log("MongoDB connected:", mongoose.connection.name)
 
-    mongoose.connection.on("error", (error) => {
-      console.error("MongoDB connection error:", error.message)
-    })
-
-    mongoose.connection.on("disconnected", () => {
-      console.error("MongoDB disconnected")
-    })
-
     return mongoose.connection
   } catch (error) {
-    connectionPromise = null
+    console.error("MongoDB connection failed:", error.message)
     throw error
+  } finally {
+    if (connectionPromise === pendingConnection) {
+      connectionPromise = null
+    }
   }
 }
 
