@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import ImageUploader from "../../admin/components/ImageUploader.jsx"
 import "./../styles/admin.css"
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+).replace(/\/+$/, "")
+
 const api = async (path, options = {}, token) => {
   const isFormData = options.body instanceof FormData
 
@@ -14,9 +18,12 @@ const api = async (path, options = {}, token) => {
     headers["Content-Type"] = "application/json"
   }
 
-  const response = await fetch(`/api${path}`, {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`
+
+  const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
     ...options,
     headers,
+    credentials: "include",
     body:
       options.body === undefined
         ? undefined
